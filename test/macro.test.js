@@ -79,6 +79,12 @@ export function runMacroTests() {
   const snapComma = engine.checkPunctuationSnap(',', textWithSpace);
   assert('Punctuation Snapping on comma: deletes space', snapComma.snap && snapComma.deleteLength === 1 && snapComma.snappedChar === ',', 'snap comma', String(snapComma.snap));
 
+  // 4c-bis. Punctuation snapping when contentEditable normalizes trailing space to NBSP
+  engine.checkExpansion('vn', ' ');
+  const textWithNbsp = 'Chào Việt Nam\u00A0';
+  const snapNbsp = engine.checkPunctuationSnap(',', textWithNbsp);
+  assert('Punctuation Snapping on comma: accepts NBSP', snapNbsp.snap && snapNbsp.deleteLength === 1 && snapNbsp.snappedChar === ',', 'snap comma nbsp', String(snapNbsp.snap));
+
   // 4d. Dynamic Variables ($DATE, $TIME, $DATETIME) with explicit '+' prefix
   engine.setMacro('+today', '$DATE');
   const expDate = engine.checkExpansion('+today', ' ');
@@ -96,13 +102,13 @@ export function runMacroTests() {
   const jsonExport = engine.exportJSON();
   const newEngine = new MacroEngine();
   const importJsonRes = newEngine.importJSON(jsonExport);
-  assert('JSON import/export integrity', importJsonRes.success && newEngine.getMacros().length === 5, '5 macros', `${newEngine.getMacros().length} macros`);
+  assert('JSON import/export integrity', importJsonRes.success && newEngine.getMacros().length === 7, '7 macros', `${newEngine.getMacros().length} macros`);
 
   // 6. CSV Export & Import roundtrip
   const csvExport = engine.exportCSV();
   const csvEngine = new MacroEngine();
   const importCsvRes = csvEngine.importCSV(csvExport);
-  assert('CSV import/export integrity', importCsvRes.success && csvEngine.getMacros().length === 5, '5 macros', `${csvEngine.getMacros().length} macros`);
+  assert('CSV import/export integrity', importCsvRes.success && csvEngine.getMacros().length === 7, '7 macros', `${csvEngine.getMacros().length} macros`);
 
   // 11. Dynamic $CLIPBOARD variable
   const cbEngine = new MacroEngine([
@@ -119,4 +125,11 @@ export function runMacroTests() {
   assert('Inline $CLIPBOARD preserves clipboard casing even when trigger is UPPERCASE', inlineCb.match && inlineCb.expandedText === 'URL: https://foo.bar/Baz', 'URL: https://foo.bar/Baz', inlineCb.expandedText);
 
   return results;
+}
+
+const __macroResults = runMacroTests();
+const __macroFailed = __macroResults.filter(r => !r.passed);
+if (__macroFailed.length > 0) {
+  console.error('Macro test failures:', __macroFailed);
+  process.exit(1);
 }

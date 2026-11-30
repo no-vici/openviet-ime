@@ -1956,12 +1956,24 @@ class AvimContentScript {
           const startReplace = pos - snap.deleteLength;
           this.textReplacer.replaceInNativeInput(target, startReplace, pos, snap.snappedChar + ' ');
         } else if (target.isContentEditable) {
+          const replaced = snap.replacedChar || ' ';
           const sel = window.getSelection();
           if (sel && sel.rangeCount) {
-            const range = sel.getRangeAt(0);
-            const node = range.startContainer;
-            if (node.nodeType === Node.TEXT_NODE) {
-              this.textReplacer.replaceInContentEditable(target, ' ', snap.snappedChar + ' ');
+            this.textReplacer.replaceInContentEditable(target, replaced, snap.snappedChar + ' ');
+          }
+          // Safety net: some rich editors (Telegram Web, etc.) can swallow a
+          // programmatic replacement; never lose the user's punctuation.
+          const afterSel = window.getSelection();
+          if (afterSel && afterSel.rangeCount) {
+            const r = afterSel.getRangeAt(0);
+            const n = r.startContainer;
+            const off = r.startOffset;
+            if (n.nodeType === Node.TEXT_NODE) {
+              const ctx = (n.textContent || '').slice(0, off);
+              const punct = snap.snappedChar;
+              if (!ctx.endsWith(punct + ' ') && !ctx.endsWith(punct + '\u00A0') && ctx.slice(-1) !== punct) {
+                try { document.execCommand('insertText', false, punct); } catch {}
+              }
             }
           }
         }
@@ -2100,9 +2112,9 @@ class AvimContentScript {
           }
         }
 
-        // 2. Check Macro Expansion (skip if adjacent to technical delimiters like . / \ @ : ( ) [ ] = & ?)
+        // 2. Check Macro Expansion (skip if adjacent to technical delimiters like / \ @ ( = & or preceded by . / \ @ : ( = & ?)
         const charBeforeWord = textBeforeCaret.slice(0, Math.max(0, textBeforeCaret.length - currentWord.length)).slice(-1);
-        const isTechAdjacent = /[./\\@:()[\]=&?]/.test(key) || /[./\\@:(=&?]/.test(charBeforeWord);
+        const isTechAdjacent = /[/\\@(=&]/.test(key) || /[./\\@:(=&?]/.test(charBeforeWord);
         if (this.macroEngine.enabled && !isTechAdjacent) {
           let expansion = this.macroEngine.checkExpansion(currentWord, key);
           if (!expansion.match && !expansion.suppressed && this.avimEngine.currentWordRaw && this.avimEngine.currentWordRaw !== currentWord) {

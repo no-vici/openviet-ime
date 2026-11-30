@@ -350,13 +350,17 @@ export class MacroEngine {
       return { snap: false };
     }
 
+    // ContentEditable may normalize the trailing space to NBSP (\u00A0).
     const expectedSuffix = expandedText + ' ';
-    if (recentText && recentText.endsWith(expectedSuffix)) {
+    const expectedNbspSuffix = expandedText + '\u00A0';
+    const matchedNbsp = recentText && recentText.endsWith(expectedNbspSuffix);
+    if (recentText && (recentText.endsWith(expectedSuffix) || matchedNbsp)) {
       this.lastExpansion = null; // Successfully snapped
       return {
         snap: true,
-        deleteLength: 1, // Remove the single trailing space
-        snappedChar: nextKey
+        deleteLength: 1, // Remove the single trailing space/NBSP
+        snappedChar: nextKey,
+        replacedChar: matchedNbsp ? '\u00A0' : ' '
       };
     }
 
