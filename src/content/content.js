@@ -269,6 +269,11 @@ class AvimContentScript {
         this.hideSuggestions();
       }
     }, true);
+    document.addEventListener('mouseup', (e) => {
+      const target = e.target;
+      if (!target || !this.domObserver.isEligibleTarget(target)) return;
+      setTimeout(() => this.syncWordSessionAtCaret(target), 0);
+    }, true);
     // Record word when leaving an input field
     document.addEventListener('focusout', (e) => {
       const target = e.target;
@@ -1050,6 +1055,12 @@ class AvimContentScript {
         this.applySuggestion(candidate);
         return;
       }
+    }
+
+    // Arrow / Home / End navigation: sync word session with 24-word ring at new caret position
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
+      setTimeout(() => this.syncWordSessionAtCaret(target), 0);
+      return;
     }
 
     // Enter key: When suggestions are visible
@@ -1881,12 +1892,30 @@ class AvimContentScript {
       const match = trimmed.replace(ZERO_WIDTH_TRAILING_RE, '').match(/([\p{L}\p{M}]+)$/u);
       if (match) {
         const adopted = match[1];
-        this.avimEngine.currentWordRaw = reverseVietnameseWord(adopted) || adopted;
-        this.avimEngine.lastTransformed = adopted;
+        this.avimEngine.adoptWordFromRing(adopted);
         this._allowBackspaceBySyllable = false;
         this.lastWordBeforeDelimiter = '';
-      this.secondLastWordBeforeDelimiter = '';
+        this.secondLastWordBeforeDelimiter = '';
       }
+    }
+  }
+
+  /**
+   * Sync AvimEngine word session when the user moves the caret via Arrow keys or mouse click
+   * to the end or middle of a word (backed by the 24-word ring).
+   */
+  syncWordSessionAtCaret(target) {
+    if (!target || !this.domObserver.isEligibleTarget(target)) return;
+    const isNative = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+    const wordAround = isNative
+      ? this.textReplacer.extractNativeWordAroundCaret(target)
+      : this.textReplacer.extractContentEditableWordAroundCaret();
+
+    if (wordAround && wordAround.word) {
+      this.avimEngine.adoptWordFromRing(wordAround.word);
+      this._allowBackspaceBySyllable = false;
+    } else {
+      this.avimEngine.resetWordSession();
     }
   }
 
@@ -2064,6 +2093,9 @@ class AvimContentScript {
             }
           }, 150);
         }
+
+        // Record into 24-word ring before checkAutoRestore resets the session
+        this.avimEngine.recordCommittedWord(currentWord, this.avimEngine.currentWordRaw);
 
         // 0. Bảo vệ lệnh slash & đường dẫn Unix (/compact, /aws, /os...)
         if (isLeadingSlashCommandToken(textBeforeCaret, currentWord)) {
@@ -2311,6 +2343,44 @@ class AvimContentScript {
 
     // B. Vietnamese IME Transformation
     if (this.settings.method !== IME_METHOD.OFF) {
+      // Check mid-word caret editing first (arrow/click navigation into the middle of a word)
+      const wordAround = isNative
+        ? this.textReplacer.extractNativeWordAroundCaret(target)
+        : this.textReplacer.extractContentEditableWordAroundCaret();
+
+      if (wordAround && wordAround.word && wordAround.afterCaret && wordAround.afterCaret.length > 0) {
+        this.avimEngine.trackRawKey(key);
+        const midResult = this.avimEngine.processKey(wordAround.word, key);
+        if (midResult.transformed) {
+          this._blockedKeys.set(key, Date.now());
+          event.preventDefault();
+          event.stopPropagation();
+          if (typeof event.stopImmediatePropagation === 'function') {
+            event.stopImmediatePropagation();
+          }
+          if (isNative) {
+            this.textReplacer.replaceInNativeInput(
+              target,
+              wordAround.startIndex,
+              wordAround.endIndex,
+              midResult.result
+            );
+          } else if (wordAround.textNode) {
+            this.textReplacer.replaceContentEditableRange(
+              target,
+              wordAround.textNode,
+              wordAround.startIndex,
+              wordAround.endIndex,
+              midResult.result
+            );
+          } else {
+            this.textReplacer.replaceInContentEditable(target, wordAround.word, midResult.result);
+          }
+          this.avimEngine.recordCommittedWord(midResult.result, this.avimEngine.currentWordRaw);
+          return;
+        }
+      }
+
       const wordInfo = isNative
         ? this.textReplacer.extractNativeWordBuffer(target)
         : this.textReplacer.extractContentEditableWordBuffer();

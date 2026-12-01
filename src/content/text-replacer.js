@@ -36,6 +36,35 @@ export function extractWordBeforeOffset(text, offset) {
   return { word, startIndex, endIndex: startIndex + word.length };
 }
 
+const WORD_CHAR_RE = /^[\p{L}\p{N}\p{M}'’]$/u;
+
+/**
+ * Extract the full word around `offset` (both before and after caret) so arrow/click
+ * cursor navigation inside a word can still edit tones/modifiers on the whole word.
+ */
+export function extractWordAroundOffset(text, offset) {
+  const str = text || '';
+  const beforeInfo = extractWordBeforeOffset(str, offset);
+  let end = offset;
+  while (end < str.length && WORD_CHAR_RE.test(str[end])) {
+    end++;
+  }
+  const afterCaret = str.slice(offset, end);
+  if (!beforeInfo.word && !afterCaret) {
+    return { word: '', startIndex: offset, endIndex: offset, beforeCaret: '', afterCaret: '', caretOffsetInWord: 0 };
+  }
+  const startIndex = beforeInfo.word ? beforeInfo.startIndex : offset;
+  const word = str.slice(startIndex, end);
+  return {
+    word,
+    startIndex,
+    endIndex: end,
+    beforeCaret: beforeInfo.word || '',
+    afterCaret,
+    caretOffsetInWord: offset - startIndex
+  };
+}
+
 export class TextReplacer {
   /**
    * Detect if the current page/editor is Microsoft Teams Web (RoosterJS / CKEditor)
@@ -332,6 +361,14 @@ export class TextReplacer {
   }
 
   /**
+   * Extract full word around caret from native input
+   */
+  extractNativeWordAroundCaret(el) {
+    const pos = el.selectionStart ?? el.value.length;
+    return extractWordAroundOffset(el.value || '', pos);
+  }
+
+  /**
    * Extract recent word buffer before caret from ContentEditable
    * Supports TEXT_NODE as well as ELEMENT_NODE containers (ProseMirror / TipTap)
    */
@@ -375,5 +412,70 @@ export class TextReplacer {
       }
     }
     return { word: '' };
+  }
+
+  /**
+   * Extract full word around caret from ContentEditable
+   */
+  extractContentEditableWordAroundCaret() {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return { word: '' };
+
+    const range = sel.getRangeAt(0);
+    let node = range.startContainer;
+    let offset = range.startOffset;
+
+    if (node.nodeType === Node.ELEMENT_NODE && node.childNodes.length > 0) {
+      if (offset > 0 && node.childNodes[offset - 1]) {
+        let prev = node.childNodes[offset - 1];
+        while (prev && prev.nodeType !== Node.TEXT_NODE && prev.lastChild) {
+          prev = prev.lastChild;
+        }
+        if (prev && prev.nodeType === Node.TEXT_NODE) {
+          node = prev;
+          offset = prev.textContent.length;
+        }
+      } else if (node.childNodes[offset]) {
+        let cur = node.childNodes[offset];
+        while (cur && cur.nodeType !== Node.TEXT_NODE && cur.firstChild) {
+          cur = cur.firstChild;
+        }
+        if (cur && cur.nodeType === Node.TEXT_NODE) {
+          node = cur;
+          offset = 0;
+        }
+      }
+    }
+
+    if (node && node.nodeType === Node.TEXT_NODE) {
+      const extracted = extractWordAroundOffset(node.textContent || '', offset);
+      if (extracted.word) {
+        return {
+          ...extracted,
+          textNode: node
+        };
+      }
+    }
+    return { word: '' };
+  }
+
+  /**
+   * Replace an explicit [startIndex, endIndex] range inside a ContentEditable textNode
+   */
+  replaceContentEditableRange(root, textNode, startIndex, endIndex, newText) {
+    if (!textNode || textNode.nodeType !== Node.TEXT_NODE) return;
+    const sel = window.getSelection();
+    if (!sel) return;
+    const nfcNewText = (newText || '').normalize('NFC');
+    const content = textNode.textContent || '';
+    const newContent = content.slice(0, startIndex) + nfcNewText + content.slice(endIndex);
+    textNode.textContent = newContent;
+    const newOffset = Math.min(startIndex + nfcNewText.length, newContent.length);
+    const newRange = document.createRange();
+    newRange.setStart(textNode, newOffset);
+    newRange.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(newRange);
+    this.dispatchSyntheticInput(root, nfcNewText);
   }
 }

@@ -31,6 +31,33 @@ import {
   isCheckedToneViolation
 } from './dictionary.js';
 
+const VN_DIACRITIC_RE = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i;
+
+/**
+ * Checks if a word is an expressive elongated Vietnamese exclamation/syllable
+ * (e.g. 'ừaaa', 'ờaaa', 'trờiiii', 'mưaaaa', 'nhéeee'):
+ * a valid accented/diacritic Vietnamese stem followed by 1+ repeated ASCII vowels.
+ */
+export function isValidElongatedVietnameseWord(word) {
+  if (!word || word.length < 3) return false;
+  const match = word.match(/^(.+?)([aAeEiIoOuUyY]{2,})$/);
+  if (!match) return false;
+  const tail = match[2];
+  const tailChar = tail[0].toLowerCase();
+  for (let i = 1; i < tail.length; i++) {
+    if (tail[i].toLowerCase() !== tailChar) return false;
+  }
+  const vnDict = getVietnameseWordSet();
+  // Try splitting anywhere inside the repeated tail (so e.g. 'mưaaaa' checks 'mưa', 'ừaaa' checks 'ừ')
+  for (let split = match[1].length; split < word.length; split++) {
+    const stem = word.slice(0, split);
+    if (VN_DIACRITIC_RE.test(stem) && vnDict.has(stem.toLowerCase())) {
+      return true;
+    }
+  }
+  return false;
+}
+
 // Vowel matrix mapping base characters to [plain, acute, grave, hook, tilde, dot]
 const VOWEL_TABLE = {
   // Plain
@@ -143,6 +170,52 @@ export class AvimEngine {
     this.lastToneToggledWord = null;
     this.toneCancelled = false;
     this.prevWordWasEnglish = false;
+    this.wordRing = [];
+  }
+
+  /**
+   * Record a committed word into the 24-word ring buffer for cursor-navigation tone editing.
+   */
+  recordCommittedWord(rendered, raw = '') {
+    if (!rendered || typeof rendered !== 'string') return;
+    const clean = rendered.trim();
+    if (!clean) return;
+    const resolvedRaw = raw || reverseVietnameseWord(clean) || clean;
+    const last = this.wordRing[this.wordRing.length - 1];
+    if (last && last.rendered === clean && last.raw === resolvedRaw) return;
+    this.wordRing.push({ rendered: clean, raw: resolvedRaw });
+    if (this.wordRing.length > 24) {
+      this.wordRing.shift();
+    }
+  }
+
+  /**
+   * Look up a word in the 24-word ring (most recent first).
+   */
+  lookupWordRing(rendered) {
+    if (!rendered) return null;
+    const lower = rendered.toLowerCase();
+    for (let i = this.wordRing.length - 1; i >= 0; i--) {
+      if (this.wordRing[i].rendered === rendered) return this.wordRing[i];
+    }
+    for (let i = this.wordRing.length - 1; i >= 0; i--) {
+      if (this.wordRing[i].rendered.toLowerCase() === lower) return this.wordRing[i];
+    }
+    return null;
+  }
+
+  /**
+   * Adopt a word from the 24-word ring (or reverse-reconstruct) so arrow/click navigation
+   * allows editing tones/modifiers seamlessly.
+   */
+  adoptWordFromRing(rendered) {
+    if (!rendered) return '';
+    const entry = this.lookupWordRing(rendered);
+    this.currentWordRaw = entry ? entry.raw : (reverseVietnameseWord(rendered) || rendered);
+    this.lastTransformed = rendered;
+    this.toneCancelled = false;
+    this.lastToneToggledWord = null;
+    return this.currentWordRaw;
   }
 
   setMethod(method) {
@@ -265,6 +338,14 @@ export class AvimEngine {
 
     // 1. Reject empty or single-letter vowels (á, à, ả, ã, ạ, ú, ù, ủ, ĩ, etc.)
     if (!currentWord || currentWord.length <= 1) {
+      this.prevWordWasEnglish = false;
+      this.resetWordSession();
+      return { restore: false, result: currentWord };
+    }
+
+    // 1a. Preserve expressive elongated Vietnamese words (e.g. 'ừaaa', 'trờiiii', 'mưaaaa', 'nhéeee')
+    if (isValidElongatedVietnameseWord(currentWord)) {
+      this.recordCommittedWord(currentWord, this.currentWordRaw);
       this.prevWordWasEnglish = false;
       this.resetWordSession();
       return { restore: false, result: currentWord };
@@ -443,6 +524,26 @@ export class AvimEngine {
       const result = word + key;
       this.lastTransformed = result;
       return { transformed: false, result };
+    }
+
+    // Expressive vowel elongation after a valid accented/diacritic Vietnamese syllable
+    // (e.g. 'ừ' + 'a' -> 'ừa' -> 'ừaa' -> 'ừaaa', 'ờaaa', 'trờiiii', 'mưaaaa', 'nhéeee'):
+    // prevent tone shifting onto the trailing vowel or aa -> â circumflexing.
+    if (/^[aeiouy]$/i.test(key) && word.length >= 1) {
+      const lowerKey = key.toLowerCase();
+      const vnDict = getVietnameseWordSet();
+      const isElongated = isValidElongatedVietnameseWord(word + key);
+      const endsWithHornedVowel = /[ưừứửữựơờớởỡợ]$/i.test(word);
+      const isNewElongationStart =
+        endsWithHornedVowel &&
+        lowerKey === 'a' &&
+        vnDict.has(word.toLowerCase()) &&
+        !vnDict.has((word + key).toLowerCase());
+      if (isElongated || isNewElongationStart) {
+        const result = word + key;
+        this.lastTransformed = result;
+        return { transformed: false, result };
+      }
     }
 
     // Quotation marks unwrapping:
@@ -1014,6 +1115,9 @@ export class AvimEngine {
               const tone = lastBaseInfo.tone;
               const newBase = isUpper ? target.toUpperCase() : target.toLowerCase();
               const newChar = VOWEL_TABLE[newBase][tone];
+              if (isValidElongatedVietnameseWord(word + key)) {
+                return { transformed: false, result: word + key };
+              }
               return { transformed: true, result: word.slice(0, -1) + newChar };
             }
           } else if (lastBase === circumflexTarget) {
@@ -1237,6 +1341,16 @@ export class AvimEngine {
     }
 
     if (isHorned) {
+      const hasCoda = index + 2 < word.length;
+      const prevKey = this.currentWordRaw.length >= 2
+        ? this.currentWordRaw.slice(-2, -1).toLowerCase()
+        : '';
+      // Semantic saturation: completed syllable with 'ươ' + coda + tone (e.g. 'được', 'thường', 'nước')
+      // appends literal 'w' instead of breaking 'ươ' when the previous key wasn't 'w'.
+      if (hasCoda && tone > 0 && prevKey !== 'w') {
+        return { transformed: false, result: word + 'w' };
+      }
+
       // Toggle back to plain 'uo' and append 'w'
       const base1 = isUpper1 ? 'U' : 'u';
       const base2 = isUpper2 ? 'O' : 'o';
