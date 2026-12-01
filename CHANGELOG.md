@@ -2,6 +2,22 @@
 
 All notable changes to OpenViet IME will be documented in this file.
 
+## [1.4.7] - 2026-12-01
+
+### Added
+- **Smart Bilingual Context (`retroRestoreEnglishAnchors` + `VIETNAMESE_LOANWORDS`)**: Retroactively restores up to 3 preceding English anchor words when a confirmed English word follows (e.g., `thí í a test` → `this is a test`), while keeping Vietnamese-embedded tech loanwords (`file`, `server`, `deploy`, `bug`, `fix`...) from triggering false English restoration.
+- **Technical Macro Suppression (`shouldSuppressMacroInTechnicalContext`)**: Prevents macro expansion inside URLs, emails, file paths, digits, and function calls (e.g., `google.com.vn`, `https://vn/dc`, `user@vn.com`, `dc()`, `vn[0]`).
+- **Leading Slash Command & Unix Path Guard (`isLeadingSlashCommandToken`)**: Protects single-level slash commands and Unix directories (`/compact`, `/aws`, `/os`, `/usr`, `/if`, `/as`, `/test`...) from accidental Vietnamese diacritics.
+- **Expressive Elongated Vowel Preservation (`isValidElongatedVietnameseWord`)**: Preserves expressive exclamations like `ừaaa`, `ờaaa`, `trờiiii`, `mưaaaa`, `nhéeee` without shifting tones or turning trailing `aa` into `â`.
+- **Semantic `w` Saturation on Completed `ươ` Syllables**: Typing an extra `w` after a completed horned+coda+tone syllable (e.g., `dduowcjw` → `đượcw`) appends literal `w` instead of breaking `ươ` back to `uo`.
+- **24-Word Ring & Cursor-Navigation Tone Editing**: Maintains a 24-word ring buffer in `AvimEngine` and syncs on arrow keys / mouse clicks so users can navigate back to the end or middle of a recent word to edit tones/modifiers in place.
+- **Full Dictionary Syllable Audit (`test/syllable-audit.test.js`)**: Automated round-trip audit across all ~6,945 syllables in `vietnamese-words.js` (Telex, VNI, ALL-CAPS, and step-by-step backspace) bringing total unit tests to 105.
+
+## [1.4.6] - 2026-11-30
+
+### Added
+- **Punctuation-Aware Macro Expansion**: Macro keys expand naturally when immediately followed by sentence punctuation (`?`, `.`, `!`, `,`, `;`, `:`, `)`, `]`), e.g., `ko?` → `không?`.
+
 ## [1.4.5] - 2026-11-23
 
 ### Added
