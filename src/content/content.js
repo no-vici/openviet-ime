@@ -9,7 +9,16 @@
 import { AvimEngine } from '../engine/avim.js';
 import { MacroEngine, DEFAULT_MACROS } from '../engine/macro.js';
 import { DEFAULT_SETTINGS } from '../engine/config.js';
-import { IME_METHOD, TONE_STYLE, isDelimiter, isUrlOrEmailOrCode, isDeveloperCheatContext, isImeCompositionEvent } from '../engine/key-codes.js';
+import {
+  IME_METHOD,
+  TONE_STYLE,
+  isDelimiter,
+  isUrlOrEmailOrCode,
+  isDeveloperCheatContext,
+  isImeCompositionEvent,
+  shouldSuppressMacroInTechnicalContext,
+  isLeadingSlashCommandToken
+} from '../engine/key-codes.js';
 import { DomObserver } from './dom-observer.js';
 import { TextReplacer, ZERO_WIDTH_TRAILING_RE } from './text-replacer.js';
 import { autoCompleteEngine } from '../engine/autocomplete.js';
@@ -2056,9 +2065,43 @@ class AvimContentScript {
           }, 150);
         }
 
+        // 0. Bảo vệ lệnh slash & đường dẫn Unix (/compact, /aws, /os...)
+        if (isLeadingSlashCommandToken(textBeforeCaret, currentWord)) {
+          const rawCmd = reverseVietnameseWord(currentWord) || this.avimEngine.currentWordRaw || currentWord;
+          if (rawCmd !== currentWord) {
+            event.preventDefault();
+            if (isNative) {
+              this.textReplacer.replaceInNativeInput(target, wordInfo.startIndex, wordInfo.endIndex, rawCmd + key);
+            } else {
+              this.textReplacer.replaceInContentEditable(target, currentWord, rawCmd + key);
+            }
+            this.avimEngine.resetWordSession();
+            return;
+          }
+        }
+
         // 1. Auto-Restore English Words (GoNhanh) on space / delimiter (e.g. 'têt' -> 'text', 'úẻ' -> 'user', 'púh' -> 'push')
         if (this.settings.autoRestoreEnglish !== false) {
           const restore = this.avimEngine.checkAutoRestore(currentWord);
+          if (key === ' ') {
+            const finalWord = restore?.restore ? restore.result : currentWord;
+            const retro = this.avimEngine.retroRestoreEnglishAnchors(textBeforeCaret, finalWord.toLowerCase());
+            if (retro) {
+              event.preventDefault();
+              const oldBlock = retro.oldPhrase + currentWord;
+              const newBlock = retro.newPhrase + finalWord + key;
+              if (isNative) {
+                const startBlock = wordInfo.endIndex - oldBlock.length;
+                if (startBlock >= 0) {
+                  this.textReplacer.replaceInNativeInput(target, startBlock, wordInfo.endIndex, newBlock);
+                }
+              } else {
+                this.textReplacer.replaceInContentEditable(target, oldBlock, newBlock);
+              }
+              this.avimEngine.resetWordSession();
+              return;
+            }
+          }
           if (restore.restore) {
             event.preventDefault();
             const fullReplacement = restore.result + key;
@@ -2113,12 +2156,11 @@ class AvimContentScript {
         }
 
         // 2. Check Macro Expansion (skip if adjacent to technical delimiters like / \ @ ( = & or preceded by . / \ @ : ( = & ?)
-        const charBeforeWord = textBeforeCaret.slice(0, Math.max(0, textBeforeCaret.length - currentWord.length)).slice(-1);
-        const isTechAdjacent = /[/\\@(=&]/.test(key) || /[./\\@:(=&?]/.test(charBeforeWord);
-        if (this.macroEngine.enabled && !isTechAdjacent) {
-          let expansion = this.macroEngine.checkExpansion(currentWord, key);
+        const suppressTechnical = shouldSuppressMacroInTechnicalContext(textBeforeCaret, key);
+        if (this.macroEngine.enabled && !suppressTechnical) {
+          let expansion = this.macroEngine.checkExpansion(currentWord, key, { suppressTechnical });
           if (!expansion.match && !expansion.suppressed && this.avimEngine.currentWordRaw && this.avimEngine.currentWordRaw !== currentWord) {
-            expansion = this.macroEngine.checkExpansion(this.avimEngine.currentWordRaw, key);
+            expansion = this.macroEngine.checkExpansion(this.avimEngine.currentWordRaw, key, { suppressTechnical });
           }
           if (expansion.match) {
             event.preventDefault();

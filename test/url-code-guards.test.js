@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isUrlOrEmailOrCode, isImeCompositionEvent, isDelimiter } from '../src/engine/key-codes.js';
+import { isUrlOrEmailOrCode, isImeCompositionEvent, isDelimiter, isLeadingSlashCommandToken, IME_METHOD } from '../src/engine/key-codes.js';
+import { AvimEngine } from '../src/engine/avim.js';
 
 test('URL/code guard: https URL is guarded', () => {
   assert.equal(isUrlOrEmailOrCode('https://example.com/path'), true);
@@ -49,4 +50,52 @@ test('context guards: typing, OS IME composition and Vietnamese punctuation', ()
   assert.equal(isImeCompositionEvent({ isComposing: false, keyCode: 83, key: 's' }), false);
   assert.equal(isImeCompositionEvent({}), false);
   assert.equal(isImeCompositionEvent(null), false);
+});
+
+test('Leading slash command & Unix path token protection (/compact, /aws, /os, /usr)', () => {
+  // Các slash command và thư mục Unix phổ biến phải được nhận diện để bảo vệ nguyên bản
+  assert.strictEqual(isLeadingSlashCommandToken('/compact', 'compact'), true);
+  assert.strictEqual(isLeadingSlashCommandToken('/aws', 'aws'), true);
+  assert.strictEqual(isLeadingSlashCommandToken('/os', 'os'), true);
+  assert.strictEqual(isLeadingSlashCommandToken('/if', 'if'), true);
+  assert.strictEqual(isLeadingSlashCommandToken('/as', 'as'), true);
+  assert.strictEqual(isLeadingSlashCommandToken('gõ lệnh /compact', 'compact'), true);
+
+  // Từ bình thường không có dấu '/' ở đầu token không bị nhầm là slash command
+  assert.strictEqual(isLeadingSlashCommandToken('compact', 'compact'), false);
+  assert.strictEqual(isLeadingSlashCommandToken('as', 'as'), false);
+  assert.strictEqual(isLeadingSlashCommandToken('/chào', 'chào'), false);
+});
+
+test('Retroactive English anchor restoration & Vietnamese loanword guard', () => {
+  const engine = new AvimEngine({
+    method: IME_METHOD.TELEX,
+    autoRestoreEnglish: true,
+    spellCheck: true,
+  });
+
+  // 1. Cụm tiếng Anh bắt đầu bằng từ va chạm ngắn ("this is a test") -> lùi ngược khôi phục toàn bộ cụm
+  const retro = engine.retroRestoreEnglishAnchors('thí í a test', 'test');
+  assert.deepStrictEqual(retro, {
+    oldPhrase: 'thí í a ',
+    newPhrase: 'this is a ',
+  });
+
+  // 2. Bảo toàn viết hoa đầu câu ("This is a test" -> "Thí í a test" -> "This is a test")
+  const retroCap = engine.retroRestoreEnglishAnchors('Thí í a test', 'test');
+  assert.deepStrictEqual(retroCap, {
+    oldPhrase: 'Thí í a ',
+    newPhrase: 'This is a ',
+  });
+
+  // 3. Từ mượn công nghệ xen vào câu tiếng Việt ("file", "server", "deploy") KHÔNG kích hoạt khôi phục ngược
+  const loanwordCheck = engine.retroRestoreEnglishAnchors('thí file', 'file');
+  assert.strictEqual(loanwordCheck, null);
+
+  // 4. Từ tiếng Việt đứng trước ("anh is test") chặn chuỗi neo, chỉ khôi phục phần neo tiếng Anh liền kề
+  const partialRetro = engine.retroRestoreEnglishAnchors('anh í test', 'test');
+  assert.deepStrictEqual(partialRetro, {
+    oldPhrase: 'í ',
+    newPhrase: 'is ',
+  });
 });

@@ -6,7 +6,13 @@
  * @license LGPL / Apache-2.0
  */
 
-import { IME_METHOD, TONE_STYLE, isCamelOrPascalCase } from './key-codes.js';
+import {
+  IME_METHOD,
+  TONE_STYLE,
+  isCamelOrPascalCase,
+  ENGLISH_CONTEXT_ANCHORS,
+  VIETNAMESE_LOANWORDS
+} from './key-codes.js';
 import { getVietnameseWordSet, canon } from './vietnamese-words.js';
 import { parseSyllable, ParsedSyllable, TONE_MARK } from './syllable-parser.js';
 import { harmonizeSyllableCase } from './casing.js';
@@ -1967,5 +1973,69 @@ export class AvimEngine {
     }
 
     return parsed.withTone(targetTone).reconstruct(this.toneStyle);
+  }
+
+  /**
+   * Khôi phục ngược tối đa 3 từ neo tiếng Anh đứng ngay trước từ tiếng Anh vừa xác nhận.
+   * Ví dụ: khi người dùng gõ "this is a test ", lúc gõ "this is a " màn hình đang hiện
+   * "thí í a ". Khi gõ xong "test ", hàm này trả về đoạn cũ & đoạn thay thế:
+   * { oldPhrase: "thí í a ", newPhrase: "this is a " }.
+   */
+  retroRestoreEnglishAnchors(textBeforeCaret, currentWordLower) {
+    if (!this.autoRestoreEnglish || !textBeforeCaret || !currentWordLower) {
+      return null;
+    }
+    if (VIETNAMESE_LOANWORDS.has(currentWordLower)) {
+      return null;
+    }
+    const isConfirmedEnglish =
+      COMMON_ENGLISH_WORDS.has(currentWordLower) ||
+      ENGLISH_CONTEXT_ANCHORS.has(currentWordLower) ||
+      isLikelyEnglishWord(currentWordLower);
+    if (!isConfirmedEnglish) {
+      return null;
+    }
+
+    // Tách tối đa 3 cặp (từ + khoảng trắng) đứng liền trước từ hiện tại
+    const prefixWithoutCur = textBeforeCaret.replace(/[\p{L}\p{M}]+$/u, '');
+    const tokens = prefixWithoutCur.match(/(?:[\p{L}\p{M}]+ )+$/u);
+    if (!tokens) return null;
+
+    const fullSuffix = tokens[0];
+    const wordsWithSpace = fullSuffix.match(/[\p{L}\p{M}]+ /gu) || [];
+    const lookback = wordsWithSpace.slice(-3);
+
+    let lastAccentedIdx = -1;
+
+    for (let i = lookback.length - 1; i >= 0; i--) {
+      const renderedWord = lookback[i].trim();
+      const rawGuess = reverseVietnameseWord(renderedWord);
+      const rawLower = (rawGuess || renderedWord).toLowerCase();
+
+      if (!ENGLISH_CONTEXT_ANCHORS.has(rawLower)) {
+        break;
+      }
+      if (renderedWord !== rawGuess) {
+        lastAccentedIdx = i;
+      }
+    }
+
+    if (lastAccentedIdx === -1) {
+      return null;
+    }
+
+    const sliceStart = lastAccentedIdx;
+    const targetWords = lookback.slice(sliceStart);
+    const oldPhrase = targetWords.join('');
+    const newPhrase = targetWords
+      .map((wWithSpace) => {
+        const w = wWithSpace.trim();
+        const raw = reverseVietnameseWord(w) || w;
+        return matchCasing(w, raw) + ' ';
+      })
+      .join('');
+
+    if (oldPhrase === newPhrase) return null;
+    return { oldPhrase, newPhrase };
   }
 }

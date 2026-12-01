@@ -171,6 +171,9 @@ export class MacroEngine {
     if (!this.enabled || !rawWord || !isDelimiter(delimiter)) {
       return { match: false };
     }
+    if (context.suppressTechnical) {
+      return { match: false };
+    }
 
     const key = rawWord.toLowerCase();
 

@@ -256,3 +256,78 @@ export function isDeveloperCheatContext(hostname = '', targetElement = null) {
 export function isImeCompositionEvent(event) {
   return Boolean(event && (event.isComposing === true || event.keyCode === 229));
 }
+
+/**
+ * Ký tự phân cách kỹ thuật (URL, đường dẫn, email, biến, gọi hàm)
+ * dùng để chặn bung Gõ Tắt nhầm (vd: google.com.vn, https://vn/dc, user@vn.com, dc()).
+ */
+export const MACRO_TECHNICAL_CHARS = new Set([
+  '.', ':', '/', '@', '_', '-', '#', '\\', '=', '$', '~', '`', '(', '[', '{', '<'
+]);
+
+export function shouldSuppressMacroInTechnicalContext(textBeforeCaret = '', delimiter = '') {
+  if (MACRO_TECHNICAL_CHARS.has(delimiter)) {
+    return true;
+  }
+  const chunkMatch = (textBeforeCaret || '').match(/[^\s]+$/);
+  const chunk = chunkMatch ? chunkMatch[0] : '';
+  if (!chunk) return false;
+  // Nếu từ đang gõ đứng liền sau ký tự kỹ thuật hoặc chữ số (vd: google.com.vn, /vn, user@vn, v1vn)
+  const prefixBeforeWord = chunk.replace(/[\p{L}\p{M}]+$/u, '');
+  if (!prefixBeforeWord) return false;
+  const lastPrefixChar = prefixBeforeWord.slice(-1);
+  return /\d/.test(lastPrefixChar) || MACRO_TECHNICAL_CHARS.has(lastPrefixChar);
+}
+
+/**
+ * Danh sách lệnh slash / thư mục Unix phổ biến (vd: /compact, /aws, /os, /usr)
+ * cần bảo vệ nguyên bản khi đứng ngay sau dấu '/'.
+ */
+export const LEADING_SLASH_COMMANDS = new Set([
+  'add', 'agents', 'api', 'app', 'apps', 'ar', 'as', 'aw', 'awk', 'aws',
+  'bash', 'bin', 'boost', 'boot', 'browser', 'bug', 'build', 'cast', 'cash',
+  'clear', 'compact', 'config', 'core', 'cost', 'dash', 'dev', 'diff', 'dist',
+  'doc', 'docs', 'doctor', 'down', 'env', 'es', 'etc', 'ex', 'exit', 'fast',
+  'git', 'goal', 'grill', 'hash', 'help', 'home', 'host', 'if', 'image', 'info',
+  'init', 'ir', 'is', 'ix', 'last', 'learn', 'lib', 'list', 'log', 'login',
+  'logout', 'logs', 'loop', 'lost', 'mask', 'mcp', 'memory', 'mnt', 'model',
+  'models', 'more', 'most', 'new', 'of', 'opt', 'or', 'os', 'out', 'permissions',
+  'pist', 'pkg', 'plan', 'plugin', 'port', 'post', 'pr', 'proc', 'quit', 'raw',
+  'reset', 'review', 'room', 'root', 'run', 'sbin', 'schedule', 'search', 'share',
+  'sort', 'src', 'srv', 'ssh', 'start', 'status', 'stop', 'store', 'sys', 'task',
+  'tasks', 'teamwork', 'terminal', 'test', 'tests', 'tmp', 'tool', 'tools',
+  'ur', 'us', 'user', 'users', 'usr', 'var', 'vim', 'voice', 'war', 'was',
+  'web', 'zoom'
+]);
+
+export function isLeadingSlashCommandToken(textBeforeCaret = '', word = '') {
+  if (!word) return false;
+  const chunkMatch = (textBeforeCaret || '').match(/[^\s]+$/);
+  const chunk = chunkMatch ? chunkMatch[0] : '';
+  if (!chunk.startsWith('/')) return false;
+  return LEADING_SLASH_COMMANDS.has(word.toLowerCase());
+}
+
+/**
+ * Từ neo tiếng Anh tần suất cao dùng cho khôi phục ngược (vd: "thí í a test" -> "this is a test").
+ */
+export const ENGLISH_CONTEXT_ANCHORS = new Set([
+  'a', 'an', 'and', 'are', 'as', 'at', 'be', 'been', 'but', 'by', 'can', 'could',
+  'did', 'do', 'does', 'for', 'from', 'had', 'has', 'have', 'he', 'her', 'his',
+  'i', 'in', 'into', 'is', 'it', 'its', 'my', 'not', 'of', 'on', 'or', 'our',
+  'she', 'should', 'that', 'the', 'their', 'there', 'these', 'they', 'this',
+  'those', 'to', 'us', 'was', 'we', 'were', 'what', 'when', 'where', 'which',
+  'who', 'will', 'with', 'would', 'you', 'your'
+]);
+
+/**
+ * Từ mượn công nghệ hay xen vào câu tiếng Việt: không kích hoạt khôi phục ngược.
+ */
+export const VIETNAMESE_LOANWORDS = new Set([
+  'ok', 'okay', 'file', 'files', 'folder', 'email', 'mail', 'app', 'apps',
+  'bug', 'bugs', 'fix', 'server', 'client', 'deploy', 'code',
+  'commit', 'push', 'pull', 'merge', 'branch', 'build', 'run', 'log', 'logs',
+  'data', 'link', 'web', 'chat', 'call', 'team', 'meeting', 'check', 'update',
+  'review', 'release', 'version', 'tag', 'issue', 'git', 'docker', 'linux',
+  'mac', 'macos', 'windows', 'api', 'sdk', 'ui', 'ux', 'db', 'sql', 'json'
+]);
