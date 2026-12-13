@@ -542,7 +542,7 @@ test('Inline Ghost Text - Suffix calculation & Suggestion Style Settings', () =>
   // Autocomplete suffix:
   assert.equal(calculateGhostSuffix('Việt Nam', 'Việt', 'autocomplete'), ' Nam');
   assert.equal(calculateGhostSuffix('công nghệ', 'công', 'autocomplete'), ' nghệ');
-  assert.equal(calculateGhostSuffix('chính tả', 'chính', 'autocomplete'), ' tả');
+  assert.equal(calculateGhostSuffix('chánh tả', 'chánh', 'autocomplete'), ' tả');
   assert.equal(calculateGhostSuffix('nghiên cứu', 'nghiên', 'autocomplete'), ' cứu');
 
   // Next-word prediction suffix (after space):

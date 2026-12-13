@@ -1059,7 +1059,7 @@ class AvimContentScript {
 
     // Arrow / Home / End navigation: sync word session with 24-word ring at new caret position
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
-      setTimeout(() => this.syncWordSessionAtCaret(target), 0);
+      setTimeout(() => this.syncWordSessionAtCaret(this.domObserver.getActiveElement()), 0);
       return;
     }
 

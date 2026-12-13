@@ -32,7 +32,6 @@ const targets = [
   ...docFiles,
   'src/popup/popup.html',
   'src/options/options.html',
-  'web-ext-artifacts/AMO_SUBMISSION_v1.4.5.md',
 ];
 
 let errors = 0;

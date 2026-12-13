@@ -89,7 +89,7 @@ The deterministic submission gate is the Node test suite. Reviewers can verify t
 ```bash
 npm test
 ```
-Expected result for v1.4.5: **98 tests, 98 passed, 0 failed**.
+Expected result for v1.4.7: **105 tests, 105 passed, 0 failed**.
 (The frozen v1.4.4 submission used 76/76.)
 
 An additional browser-based suite is available but is **not** a submission gate and requires Playwright browsers to be installed first:
