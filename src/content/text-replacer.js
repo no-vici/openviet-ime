@@ -87,6 +87,13 @@ export class TextReplacer {
     return false;
   }
 
+  isLexicalEditor(root) {
+    if (!root) return false;
+    if (root.hasAttribute?.('data-lexical-editor')) return true;
+    if (typeof root.closest === 'function' && root.closest('[data-lexical-editor]')) return true;
+    return false;
+  }
+
   /**
    * Replace text in a native HTMLInputElement or HTMLTextAreaElement
    * @param {HTMLInputElement|HTMLTextAreaElement} el
@@ -134,10 +141,11 @@ export class TextReplacer {
     const nfcNewText = (newText || '').normalize('NFC');
     const nfcOldText = (oldText || '').normalize('NFC');
     const isTeams = this.isTeamsEditor(root);
+    const isLexical = this.isLexicalEditor(root);
 
     // 1. Insertion with empty oldText (e.g., Auto-Capitalize or Next-Word insertion)
     if (!nfcOldText) {
-      if (isTeams) {
+      if (isTeams || isLexical) {
         try {
           const host = root.closest?.('.ck-editor__editable, [data-tid*="ckeditor"], .rooster-editor') || root;
           const currentRange = sel.getRangeAt(0);
@@ -168,7 +176,6 @@ export class TextReplacer {
 
       try {
         if (document.execCommand('insertText', false, nfcNewText)) {
-          const isLexical = root.hasAttribute?.('data-lexical-editor') || root.closest?.('[data-lexical-editor]');
           // Note: In Teams or Lexical, execCommand('insertText') already dispatches a native InputEvent.
           // Emitting a redundant synthetic InputEvent causes double character insertion in complex rich editors.
           if (!isLexical && !isTeams) {
@@ -221,10 +228,10 @@ export class TextReplacer {
         replaceRange.setStart(node, replaceStart);
         replaceRange.setEnd(node, offset);
 
-        // 2. Microsoft Teams Web (RoosterJS / CKEditor) & Model-backed Editors Adapter
-        // Teams (CKEditor 5) uses an internal model that strictly requires a single targeted
-        // `insertText` beforeinput event with `targetRanges` (StaticRange) spanning the rewritten tail.
-        if (isTeams) {
+        // 2. Microsoft Teams Web (RoosterJS / CKEditor) & Lexical (WhatsApp Web) Model-backed Editors Adapter
+        // Model-backed editors use an internal state tree that requires a targeted `insertText`
+        // beforeinput event with `targetRanges` (StaticRange) spanning the rewritten tail.
+        if (isTeams || isLexical) {
           try {
             const host = root.closest?.('.ck-editor__editable, [data-tid*="ckeditor"], .rooster-editor') || root;
             // Calculate common prefix between oldText and newText
@@ -274,7 +281,6 @@ export class TextReplacer {
           sel.addRange(replaceRange);
 
           if (document.execCommand('insertText', false, nfcNewText)) {
-            const isLexical = root.hasAttribute?.('data-lexical-editor') || root.closest?.('[data-lexical-editor]');
             if (!isLexical && !isTeams) {
               this.dispatchSyntheticInput(root, nfcNewText);
             }

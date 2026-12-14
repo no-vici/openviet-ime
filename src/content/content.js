@@ -1497,6 +1497,8 @@ class AvimContentScript {
 
     const raw = String(rawCandidate).trim().toLowerCase();
     if (raw.length < 2) return false;
+    // Tuyệt đối không học nhầm tổ hợp phím số VNI (vd: da5, toan1, duoc975) vào từ điển loại trừ
+    if (/\d/.test(raw)) return false;
 
     const currentCount = (this.erasedWordHabits.get(raw) || 0) + 1;
     this.erasedWordHabits.set(raw, currentCount);
