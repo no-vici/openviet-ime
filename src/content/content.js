@@ -182,7 +182,7 @@ class AvimContentScript {
           if (message.domainMethods && typeof message.domainMethods === 'object') {
             this.settings.domainMethods = message.domainMethods;
             const host = (typeof window !== 'undefined' && window.location) ? window.location.hostname : '';
-            if (host && message.domainMethods[host] !== undefined) {
+            if (this.settings.perDomainMemory !== false && host && message.domainMethods[host] !== undefined) {
               this.settings.method = message.domainMethods[host];
             }
           }

@@ -666,7 +666,19 @@ function initPreferences() {
   window.syncPreferencesUI();
 
   methodSelect.addEventListener('change', async () => {
-    settings.method = parseInt(methodSelect.value, 10);
+    const newMethod = parseInt(methodSelect.value, 10);
+    settings.method = newMethod;
+    // Đồng bộ kiểu gõ mới cho các domain đang bật (giữ nguyên các domain người dùng đã cố tình khóa TẮT = 0)
+    if (settings.domainMethods && typeof settings.domainMethods === 'object') {
+      for (const [domain, m] of Object.entries(settings.domainMethods)) {
+        if (m !== 0 && newMethod !== 0) {
+          settings.domainMethods[domain] = newMethod;
+        }
+      }
+      if (typeof window.renderDomainMethodsTable === 'function') {
+        window.renderDomainMethodsTable();
+      }
+    }
     await saveState();
   });
 
