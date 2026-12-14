@@ -2,6 +2,15 @@
 
 All notable changes to OpenViet IME will be documented in this file.
 
+## [1.4.8] - 2026-12-14
+
+### Fixed
+- **Arrow-Key Caret Sync (`src/content/content.js`)**: Fixed a potential `ReferenceError: Cannot access 'target' before initialization` in `handleKeyDown` when pressing arrow/navigation keys (`ArrowLeft`, `ArrowRight`, `ArrowUp`, `ArrowDown`, `Home`, `End`) by resolving `this.domObserver.getActiveElement()` inside the deferred `setTimeout` callback.
+- **Terminology & Build Docs Consistency**:
+  - Removed stale `web-ext-artifacts/AMO_SUBMISSION_v1.4.5.md` reference from `scripts/check-terminology.mjs`.
+  - Updated `BUILD.md` test expectations to `v1.4.8` (105 tests, 105 passed).
+  - Standardized terminology (`chánh tả`) in `test/mixed-corpus.test.js`.
+
 ## [1.4.7] - 2026-12-01
 
 ### Added
