@@ -38,6 +38,16 @@ const TEST_CASES = [
     expected: 'toán'
   },
   {
+    name: 'Vietnamese tone placement (VNI): da5 -> dạ',
+    input: 'da5 ',
+    expected: 'dạ'
+  },
+  {
+    name: 'Vietnamese tone placement (VNI capitalized): Da5 -> Dạ',
+    input: 'Da5 ',
+    expected: 'Dạ'
+  },
+  {
     name: 'Dynamic tone shifting: toas + n -> toán',
     input: 'toasn ',
     expected: 'toán'
