@@ -15,6 +15,7 @@ const DEFAULT_SETTINGS = {
   autoUndo: true,
   ctrlToggleEnabled: true,
   quickConsonants: false,
+  extendedInitialConsonants: false,
   quickTelex: true,
   typeW2U: true,
   wToUEnabled: true,

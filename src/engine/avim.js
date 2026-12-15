@@ -153,6 +153,7 @@ export class AvimEngine {
     this.spellCheck = options.spellCheck ?? true;
     this.autoRestore = options.autoRestore ?? true;
     this.quickConsonants = options.quickConsonants ?? false;
+    this.extendedInitialConsonants = options.extendedInitialConsonants ?? false;
     this.quickTelex = options.quickTelex ?? true;
 
     // GoNhanh-inspired enhancements
@@ -232,6 +233,10 @@ export class AvimEngine {
 
   setQuickConsonants(enabled) {
     this.quickConsonants = Boolean(enabled);
+  }
+
+  setExtendedInitialConsonants(enabled) {
+    this.extendedInitialConsonants = Boolean(enabled);
   }
 
   setQuickTelex(enabled) {
@@ -385,7 +390,7 @@ export class AvimEngine {
     if (this.phonologyRules) {
       const hasDiacritics = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i.test(currentWord);
       if (hasDiacritics && !userDictionary.has(currentWord.toLowerCase())) {
-        const parsed = parseSyllable(currentWord);
+        const parsed = parseSyllable(currentWord, { extendedInitialConsonants: this.extendedInitialConsonants });
         if (parsed && !parsed.isValid({ inProgress: false })) {
           const lowerN = parsed.nucleus.toLowerCase();
           const lowerCoda = parsed.coda.toLowerCase();
@@ -789,7 +794,7 @@ export class AvimEngine {
     }
 
     const candidate = word + key;
-    const parsed = parseSyllable(candidate);
+    const parsed = parseSyllable(candidate, { extendedInitialConsonants: this.extendedInitialConsonants });
     if (!parsed || parsed.tone === TONE_MARK.NONE || !parsed.nucleus) {
       return { transformed: false, result: candidate };
     }
@@ -831,7 +836,7 @@ export class AvimEngine {
 
     const method = this.getEffectiveMethod(key);
     const lowerKey = key.toLowerCase();
-    const parsed = parseSyllable(word);
+    const parsed = parseSyllable(word, { extendedInitialConsonants: this.extendedInitialConsonants });
     if (!parsed || !parsed.nucleus) {
       return { transformed: false, result: word + key };
     }
@@ -1175,7 +1180,7 @@ export class AvimEngine {
                     if (isCheckedToneViolation(newWord, baseInfo.tone)) {
                       continue;
                     }
-                    const parsed = parseSyllable(newWord);
+                    const parsed = parseSyllable(newWord, { extendedInitialConsonants: this.extendedInitialConsonants });
                     if (parsed && !parsed.isValid()) {
                       continue;
                     }
@@ -1509,7 +1514,7 @@ export class AvimEngine {
             const newWord = word.slice(0, i) + newChar + word.slice(i + 1) + appendLetter;
 
             if (this.phonologyRules && !appendLetter) {
-              const parsedNew = parseSyllable(newWord);
+              const parsedNew = parseSyllable(newWord, { extendedInitialConsonants: this.extendedInitialConsonants });
               if (parsedNew && !parsedNew.isValid({ inProgress: true })) {
                 return { transformed: false, result: word + 'w' };
               }
@@ -1535,7 +1540,7 @@ export class AvimEngine {
 
     // 5. If word has NO vowel yet and ends with a consonant (e.g. 'th', 'm', 'b', 'đ'), 'w' acts as 'ư'
     const lastChar = word.slice(-1);
-    const parsedWord = parseSyllable(word);
+    const parsedWord = parseSyllable(word, { extendedInitialConsonants: this.extendedInitialConsonants });
     const hasVowelNucleus = Boolean(parsedWord && parsedWord.nucleus);
 
     if (!hasVowelNucleus && /^[a-zA-ZđĐ]$/.test(lastChar) && !CHAR_TO_BASE_AND_TONE[lastChar] && lastChar.toLowerCase() !== 'w') {
@@ -1788,7 +1793,7 @@ export class AvimEngine {
     // 2. Cannot have an illegal foreign coda (e.g. -tx in 'fcitx', -cx in 'docx', -rl in 'curl').
     // 3. Cannot violate stop final checked-tone laws.
     if (this.phonologyRules) {
-      const parsedNew = parseSyllable(newWord);
+      const parsedNew = parseSyllable(newWord, { extendedInitialConsonants: this.extendedInitialConsonants });
       if (parsedNew && !parsedNew.isValid({ inProgress: true })) {
         return { transformed: false, result: word + key };
       }
@@ -1801,7 +1806,7 @@ export class AvimEngine {
     // or closed diphthongs awaiting circumflex/horn (e.g. 'diem' + 'r' -> 'diẻm' awaiting 'e' -> 'diểm')
     // are valid in-progress keystrokes and must not be blocked prematurely by Hunspell spellCheck.
     if (this.spellCheck && !this.isValidVietnameseWord(newWord)) {
-      const parsedNew = parseSyllable(newWord);
+      const parsedNew = parseSyllable(newWord, { extendedInitialConsonants: this.extendedInitialConsonants });
       const lowerN = parsedNew?.nucleus?.toLowerCase() || '';
       const lowerGV = ((parsedNew?.glide || '') + (parsedNew?.nucleus || '')).toLowerCase();
       const isSingleVowelWithDbar = parsedNew?.onset?.toLowerCase() === 'đ' &&
@@ -2058,7 +2063,7 @@ export class AvimEngine {
     if (!(lowerKey in TONE_KEYS)) return null;
     const targetTone = TONE_KEYS[lowerKey];
 
-    const parsed = parseSyllable(word);
+    const parsed = parseSyllable(word, { extendedInitialConsonants: this.extendedInitialConsonants });
     if (!parsed || (!parsed.nucleus && !parsed.glide)) return null;
 
     const lowerOnset = parsed.onset.toLowerCase();

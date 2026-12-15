@@ -2,6 +2,11 @@
 
 All notable changes to OpenViet IME will be documented in this file.
 
+## [1.4.9] - 2026-12-15
+
+### Added
+- **Extended Initial Consonants Toggle (`extendedInitialConsonants`)**: Separated `dz`, `f`, `w`, `j`, `z` into an optional extended onset group (`EXTENDED_ONSETS`) in `syllable-parser.js` / `avim.js` (default: `false`), with a toggle in Options UI (`options.html` / `options.js`).
+
 ## [1.4.8] - 2026-12-14
 
 ### Fixed

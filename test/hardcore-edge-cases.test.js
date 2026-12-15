@@ -246,13 +246,16 @@ describe('OpenViet IME - Hardcore Edge Cases Testing', () => {
     expect(simulateTyping(telex, 'quow')).toBe('quơ');
     expect(simulateTyping(telex, 'huow')).toBe('huơ');
 
-    // Từ khẩu ngữ, phương ngữ Nam Bộ & chánh tả cổ
+    // Từ khẩu ngữ, phương ngữ Nam Bộ & chánh tả cổ (khi bật phụ âm đầu mở rộng)
+    telex.setExtendedInitialConsonants(true);
     expect(simulateTyping(telex, 'dziaf')).toBe('dzìa');
     expect(simulateTyping(telex, 'dzui')).toBe('dzui');
     expect(simulateTyping(telex, 'dzaayj')).toBe('dzậy');
     expect(simulateTyping(telex, 'zif')).toBe('zì');
     expect(simulateTyping(telex, 'zij')).toBe('zị');
     expect(simulateTyping(telex, 'zaayj')).toBe('zậy');
+    telex.setExtendedInitialConsonants(false);
+    expect(simulateTyping(telex, 'dziaf')).toBe('dziaf');
     expect(simulateTyping(telex, 'quis')).toBe('quí');
     expect(simulateTyping(telex, 'quif')).toBe('quì');
     expect(simulateTyping(telex, 'quir')).toBe('quỉ');
@@ -279,7 +282,9 @@ describe('OpenViet IME - Hardcore Edge Cases Testing', () => {
     expect(simulateTyping(telex, 'hoorng')).toBe('hổng');
     expect(simulateTyping(telex, 'menf')).toBe('mèn');
     expect(simulateTyping(telex, 'giuwtj')).toBe('giựt');
+    telex.setExtendedInitialConsonants(true);
     expect(simulateTyping(telex, 'dzachs')).toBe('dzách');
+    telex.setExtendedInitialConsonants(false);
     expect(simulateTyping(telex, 'ddrawsk')).toBe('đrắk');
     expect(simulateTyping(telex, 'kroong')).toBe('krông');
 

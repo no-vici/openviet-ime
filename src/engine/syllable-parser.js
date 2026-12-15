@@ -120,15 +120,17 @@ export const VOWEL_COMPOSE_TABLE = {
   'Y': ['Y', 'Ý', 'Ỳ', 'Ỷ', 'Ỹ', 'Ỵ']
 };
 
+export const EXTENDED_ONSETS = ['dz', 'f', 'w', 'j', 'z'];
+
 // Recognized Vietnamese onset consonants (including Central Highlands multi-consonants)
 export const VALID_ONSETS = [
   // 3-char onsets
   'ngh',
   // 2-char onsets (traditional + ethnic / Central Highlands)
   'ch', 'gh', 'gi', 'kh', 'nh', 'ng', 'ph', 'th', 'tr', 'qu',
-  'kr', 'pr', 'dr', 'đr', 'br', 'kl', 'pl', 'bl', 'dz',
-  // 1-char onsets (traditional + colloquial/slang 'z')
-  'b', 'c', 'd', 'đ', 'g', 'h', 'k', 'l', 'm', 'n', 'p', 'r', 's', 't', 'v', 'x', 'z'
+  'kr', 'pr', 'dr', 'đr', 'br', 'kl', 'pl', 'bl',
+  // 1-char onsets
+  'b', 'c', 'd', 'đ', 'g', 'h', 'k', 'l', 'm', 'n', 'p', 'r', 's', 't', 'v', 'x'
 ];
 
 export class ParsedSyllable {
@@ -336,7 +338,7 @@ export class ParsedSyllable {
  * @param {string} rawWord 
  * @returns {ParsedSyllable|null}
  */
-export function parseSyllable(rawWord) {
+export function parseSyllable(rawWord, options = {}) {
   if (!rawWord || typeof rawWord !== 'string') return null;
 
   let word = rawWord.normalize('NFC');
@@ -391,7 +393,10 @@ export function parseSyllable(rawWord) {
       lowerRest = lowerBase.slice(1);
     }
   } else {
-    for (const testOnset of VALID_ONSETS) {
+    const onsets = options.extendedInitialConsonants
+      ? ['dz', ...VALID_ONSETS, 'f', 'w', 'j', 'z']
+      : VALID_ONSETS;
+    for (const testOnset of onsets) {
       if (lowerRest.startsWith(testOnset)) {
         onset = baseWord.slice(0, testOnset.length);
         rest = baseWord.slice(testOnset.length);

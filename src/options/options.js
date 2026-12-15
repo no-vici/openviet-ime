@@ -575,6 +575,7 @@ function initPreferences() {
   const backspaceBySyllableOption = document.getElementById('backspaceBySyllableOption');
   const perDomainMemoryOption = document.getElementById('perDomainMemoryOption');
   const quickConsonantsOption = document.getElementById('quickConsonantsOption');
+  const extendedInitialConsonantsOption = document.getElementById('extendedInitialConsonantsOption');
   const autoUndoOption = document.getElementById('autoUndoOption');
   const ctrlToggleOption = document.getElementById('ctrlToggleOption');
   const autoRestoreEnglishOption = document.getElementById('autoRestoreEnglishOption');
@@ -625,6 +626,7 @@ function initPreferences() {
     if (backspaceBySyllableOption) backspaceBySyllableOption.checked = settings.backspaceBySyllable === true;
     if (perDomainMemoryOption) perDomainMemoryOption.checked = settings.perDomainMemory !== false;
     if (quickConsonantsOption) quickConsonantsOption.checked = Boolean(settings.quickConsonants);
+    if (extendedInitialConsonantsOption) extendedInitialConsonantsOption.checked = Boolean(settings.extendedInitialConsonants);
     if (autoUndoOption) autoUndoOption.checked = Boolean(settings.autoUndo);
     if (autoRestoreEnglishOption) autoRestoreEnglishOption.checked = settings.autoRestoreEnglish !== false;
     if (escRevertOption) escRevertOption.checked = settings.escRevert !== false;
@@ -768,6 +770,12 @@ function initPreferences() {
   if (quickConsonantsOption) {
     quickConsonantsOption.addEventListener('change', async () => {
       settings.quickConsonants = quickConsonantsOption.checked;
+      await saveState();
+    });
+  }
+  if (extendedInitialConsonantsOption) {
+    extendedInitialConsonantsOption.addEventListener('change', async () => {
+      settings.extendedInitialConsonants = extendedInitialConsonantsOption.checked;
       await saveState();
     });
   }

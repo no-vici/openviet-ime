@@ -68,6 +68,7 @@ class AvimContentScript {
       toneStyle: this.settings.toneStyle,
       spellCheck: this.settings.spellCheck,
       quickConsonants: this.settings.quickConsonants,
+      extendedInitialConsonants: this.settings.extendedInitialConsonants,
       autoRestoreEnglish: this.settings.autoRestoreEnglish,
       escRevert: this.settings.escRevert,
       phonologyRules: this.settings.phonologyRules,
@@ -136,6 +137,7 @@ class AvimContentScript {
     this.avimEngine.setToneStyle(this.settings.toneStyle);
     this.avimEngine.setSpellCheck(this.settings.spellCheck);
     this.avimEngine.setQuickConsonants(this.settings.quickConsonants);
+    this.avimEngine.setExtendedInitialConsonants(this.settings.extendedInitialConsonants);
     this.avimEngine.setQuickTelex(this.settings.quickTelex !== false);
     this.avimEngine.setAutoRestoreEnglish(this.settings.autoRestoreEnglish !== false);
     this.avimEngine.setEscRevert(this.settings.escRevert !== false);

@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS = {
   autoUndo: true,
   ctrlToggleEnabled: true,
   quickConsonants: false,
+  extendedInitialConsonants: false,
   quickTelex: true,
   // Internal, non-UI flag: Non-Start policy (initial 'w' stays Latin, e.g. web/wifi).
   // Kept for engine compatibility; the user-facing switch is `wToUEnabled`.
